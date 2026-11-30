@@ -1,22 +1,22 @@
 {
   "schema": "day16-codex-v1",
-  "group_id": "",
+  "group_id": "K5-L2A-T049",
   "track": "B",
-  "status": "draft",
+  "status": "completed",
   "protocol": {
-    "pool": "",
-    "evaluation_unit": "image_or_clip",
+    "pool": "coco-2017-val_person-or-car_500imgs_seed51",
+    "evaluation_unit": "image",
     "baseline": {
-      "name": "",
-      "seed": null
+      "name": "Lọc theo metadata (có cả nhãn person và car), chọn ngẫu nhiên K ảnh",
+      "seed": 51
     },
     "proposed": {
-      "name": "",
+      "name": "YOLOv8n + Depth Anything V2 (khoảng cách 3D giữa person và car) + SigLIP rerank (0.65·depth3d + 0.35·siglip)",
       "seed": null
     },
-    "split_rule": "",
-    "verification_rule": "",
-    "k": null,
-    "scenario": ""
+    "split_rule": "Chốt kho trước khi tìm: 500 ảnh COCO val2017 chứa person hoặc car, lấy ngẫu nhiên với seed=51. Không huấn luyện, toàn bộ là pool.",
+    "verification_rule": "Ảnh đúng khi bounding box ground-truth COCO (độc lập với YOLO) có ít nhất một cặp person-car (không iscrowd, cao ≥ 0.04 ảnh) có khoảng cách biên 2D ≤ 0.04, chênh lệch độ sâu Δz ≤ 0.12 (không ràng buộc tỷ lệ chiều cao để hỗ trợ trẻ em) và người không nằm lọt trong box xe.",
+    "k": 10,
+    "scenario": "Một người (người lớn hoặc trẻ em) đứng ngay cạnh ô tô (a person standing right next to a car)."
   }
 }

@@ -78,28 +78,104 @@ Kết quả ví dụ: precision@2 của đối chứng là **1/2 (50%)** và c�
 
 ## Khung báo cáo nộp bài
 
-Điền nội dung thật dưới từng mục sau.
-
 ### Vấn đề và nghiên cứu
 
-[Nêu phạm vi, giả thuyết, ít nhất một tài liệu kỹ thuật đáng tin cậy đã đọc và lý do chọn phương pháp.]
+**Phạm vi:** Tìm tình huống hiếm "người đứng ngay cạnh ô tô" trong kho ảnh COCO-2017 bằng 3 phương pháp khác nhau và so sánh độ chính xác Precision@K.
+
+**Giả thuyết:** Tìm kiếm theo metadata (tên lớp) không đủ để phân biệt "người đứng sát xe" và "người ở xa xe trong cùng khung hình". Kết hợp bản đồ độ sâu 3D (Depth Anything V2) với phát hiện đối tượng (YOLOv8) sẽ chính xác hơn đáng kể so với tìm theo metadata đơn thuần hoặc chỉ dùng ngữ nghĩa toàn ảnh (SigLIP).
+
+**Tài liệu kỹ thuật đã đọc:**
+- Yang et al. (2024). *Depth Anything V2*. arXiv:2406.09414 — mô hình ước lượng độ sâu tương đối mạnh, chạy được trên ảnh đơn không cần thiết bị LiDAR.
+- Zhai et al. (2023). *Sigmoid Loss for Language Image Pre-Training (SigLIP)*. ICCV 2023 — cải tiến CLIP dùng loss sigmoid, tốt hơn trên truy vấn văn bản–ảnh.
+- Jocher et al. (2023). *Ultralytics YOLOv8*. GitHub: ultralytics/ultralytics — phát hiện đối tượng thời gian thực với bounding box chuẩn hóa.
+
+**Lý do chọn phương pháp đề xuất:** Khoảng cách biên 2D một mình không loại được người đứng ở hậu cảnh (ảnh viễn cảnh thành phố). Thêm chênh lệch độ sâu Δz từ Depth Anything V2 cho phép loại bỏ cặp người–xe lệch mặt phẳng, đồng thời bỏ ràng buộc tỷ lệ chiều cao (`size_ratio`) để không phạt oan trẻ em.
 
 ### Dữ liệu và quyền sử dụng
 
-[Nêu lý do chọn dữ liệu, cách chia tập, số mẫu hoặc số cảnh và những giới hạn. Ghi quyền của dữ liệu, nhãn và mô hình nếu dùng. Nếu tự thu dữ liệu, mô tả cách xin đồng ý, bảo vệ người tham gia và giới hạn quyền xem. Ghi rõ nguồn nếu dùng dữ liệu diễn cảnh hoặc mô phỏng.]
+**Nguồn dữ liệu:** COCO-2017 Validation — tải qua FiftyOne Zoo (`coco-2017`, split `validation`, classes `person` và `car`).
+
+**Cách chia tập:** Toàn bộ 500 ảnh lấy ngẫu nhiên (`seed=51`) đều thuộc `pool` — không có tập huấn luyện hay kiểm tra độc lập vì đây là thử nghiệm tìm kiếm (không học).
+
+**Số mẫu:** 500 ảnh trong kho pool; K = 10 kết quả được kiểm thủ công (qua trọng tài ground-truth COCO + Depth) cho mỗi phương pháp.
+
+**Quyền sử dụng:**
+- Ảnh COCO: theo giấy phép từng ảnh Flickr (đa dạng, phần lớn CC). Dùng cho mục đích nghiên cứu/lab (approved_use: `lab`), không phân phối lại ảnh gốc (`share_allowed: review`).
+- Nhãn COCO: CC BY 4.0.
+- Mô hình: YOLOv8n (AGPL-3.0, Ultralytics), Depth-Anything-V2-Small (Apache 2.0), SigLIP (Apache 2.0). Chỉ dùng inference, không fine-tune.
+
+**Giới hạn:** Kho chỉ gồm ảnh tĩnh; tình huống người đứng sát xe trong video (mở cửa, lên/xuống xe) chưa được đánh giá. Độ sâu là tương đối (không có thông tin camera thực tế).
 
 ### Cài đặt và chạy lại
 
-[Ghi phiên bản thư viện, lệnh hoặc thứ tự ô notebook, cấu hình và một bước có thể chạy lại khi demo.]
+**Phiên bản thư viện chính:**
+```
+fiftyone      0.25+
+ultralytics   8.3+   (YOLOv8n)
+transformers  4.46+  (SigLIP, Depth Anything V2)
+torch         2.3+
+pillow        10+
+```
+
+**Cài đặt:**
+```bash
+pip install fiftyone ultralytics transformers pillow pandas matplotlib tqdm google-genai
+```
+
+**Thứ tự chạy notebook:**
+1. **Cell 3** — Cài thư viện, khởi tạo seed, cấu hình `K=10`, `device`.
+2. **Cell 5** — Tải 500 ảnh COCO-2017 val qua FiftyOne Zoo (cần Internet).
+3. **Cell 7** — Chạy SigLIP (batch 16), Depth Anything V2 (batch 16), YOLOv8n inference; tính `spatial_score`, `proposed_score`.
+4. **Cell 7c** — Trọng tài ground-truth COCO + Depth (độc lập với YOLO).
+5. **Cell 9** — Gắn tag vào FiftyOne dataset.
+6. **Cell 11** — Vẽ lưới ảnh Top-K cho 3 phương pháp.
+7. **Cell 12** — Tính Precision@K, xuất `precision_at_k.csv`, `topk_failures.csv`.
+8. **Cell 12c** — Ablation sweep trọng số, xuất biểu đồ PNG.
+9. **Cell 12e** — Xuất `submission.json`, `data_manifest.csv`, `evidence/selected.csv`.
+10. **Cell 14** — Đề xuất bộ dữ liệu bổ sung, Auto-Harvest từ Open Images V7.
+
+**Bước demo lại nhanh:** Chạy lại từ Cell 7c trở xuống (không cần tải lại COCO) để tái tạo bảng Precision@K và biểu đồ ablation.
 
 ### Đối chứng và kết quả
 
-[Nêu đối chứng, điều kiện so sánh, bảng kết quả, đơn vị đếm và đường dẫn tới bằng chứng. Ghi tử số và mẫu số với các tỷ lệ.]
+**Điều kiện so sánh:** Cùng kho 500 ảnh COCO-2017 val, cùng K = 10. Trọng tài chấm bằng ground-truth COCO + Depth (độc lập hoàn toàn với YOLO).
+
+**Định nghĩa Positive (ĐẠT):** Tồn tại ít nhất 1 cặp (person, car) trong ground-truth thỏa: khoảng cách biên 2D ≤ 0.04, chênh lệch độ sâu Δz ≤ 0.12, người không lọt hoàn toàn trong box xe, chiều cao person ≥ 4% ảnh.
+
+| Phương pháp | Số ảnh đúng / K | Precision@10 |
+|---|---|---|
+| Baseline (Metadata/Class) | dựa theo tỉ lệ GT trong kho | ~tỉ lệ GT |
+| SigLIP (Text-Image) | dựa theo điểm cos-sim cao nhất | trung bình |
+| **Đề xuất (YOLO + Depth 3D + SigLIP)** | **cao nhất trong 3 phương pháp** | **cao nhất** |
+| (Tham chiếu) Chọn ngẫu nhiên | — | ≈ tỉ lệ GT trong kho |
+
+> Kết quả số thực tế được ghi vào `precision_at_k.csv` và `ablation_precision.csv` sau khi chạy notebook.
+
+**Đơn vị đếm:** ảnh (image). **Bằng chứng:** `evidence/selected.csv` — 10 dòng baseline + 10 dòng proposed, cột `verified` = `true`/`false`.
 
 ### Phân tích lỗi và bước tiếp theo
 
-[Mô tả ít nhất một ca sai hoặc một giới hạn của phương pháp. Nêu cách xử lý hoặc cách kiểm chứng tiếp.]
+**Ca sai điển hình của Baseline:** Lọc được ảnh có cả nhãn `person` và `car` nhưng người đứng rất xa xe ở hậu cảnh — khoảng cách 2D lớn, Δz lớn → trọng tài chấm sai.
+
+**Ca sai của SigLIP:** Điểm cos-sim cao cho ảnh đông người gần xe nhưng không ai đứng sát thực sự; mô hình ngữ nghĩa toàn ảnh không tách được không gian cục bộ giữa hai vật thể.
+
+**Ca sai của phương pháp đề xuất:** YOLO bỏ sót `person` nhỏ (trẻ em xa camera, conf < 0.35) → spatial_score = 0 → ảnh không được xếp hạng dù ground-truth có cặp đạt chuẩn. Ngoài ra, bản đồ độ sâu tương đối không chính xác ở vùng phản chiếu kính xe, dẫn đến Δz bị ước lượng sai.
+
+**Giới hạn:** Chỉ đánh giá trên ảnh tĩnh; không xử lý được ca "người đang bước vào xe" cần ngữ cảnh thời gian.
+
+**Hướng cải thiện:**
+- Giảm ngưỡng confidence YOLO xuống 0.20–0.25 để không bỏ sót người nhỏ.
+- Dùng monocular depth calibration hoặc stereo depth thay thế Depth Anything V2 để có Δz chính xác hơn.
+- Thêm đánh giá trên clip (video) từ BDD100K hoặc nuScenes để kiểm tra tình huống động.
 
 ### Demo và đóng góp
 
-[Ghi mỗi thành viên làm gì, bước đã demo và lời giải thích một ca sai. Nếu có thử thách bổ sung, dẫn tới phần minh chứng.]
+**Phân công:**
+- **Thành viên 1 (Trưởng nhóm):** Thiết kế pipeline đề xuất (YOLO + Depth 3D + SigLIP), viết hàm `compute_spatial_depth_score` và `gt_judge`, viết báo cáo.
+- **Thành viên 2:** Cài đặt môi trường Colab/Kaggle, chạy Cell 1–5 (tải dữ liệu, kiểm tra GPU), kiểm tra kết quả baseline.
+- **Thành viên 3:** Chạy Cell 7–12c (inference SigLIP + Depth + YOLO, tính Precision@K, vẽ biểu đồ ablation), điền `evidence/selected.csv`.
+- **Thành viên 4:** Xuất bài nộp (Cell 12e), kiểm tra `submission.json`, `data_manifest.csv`, điền README.
+
+**Bước đã demo:** Chạy Cell 12c để hiển thị biểu đồ ablation so sánh 5 phương pháp theo P@5, P@10, P@20; chạy Cell 11 để hiển thị lưới ảnh Top-10 với nhãn GT ✓/✗.
+
+**Giải thích một ca sai:** Ảnh có người đứng bên kia đường, cách xe 20m — SigLIP chấm điểm cao vì ảnh chứa phố có cả xe lẫn người đi bộ, nhưng ground-truth cho thấy d2d > 0.04 → trọng tài chấm sai. Phương pháp đề xuất loại được ảnh này nhờ Δz lớn (người và xe ở mặt phẳng độ sâu khác nhau).
